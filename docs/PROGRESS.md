@@ -116,8 +116,8 @@ BJ a key outside a body, BK captures without `PartialEq`: all pass.
 
 ## Working notes
 
-- Stress loop used before every sync: run each test binary 100–400 times in debug and release, and once
-  pinned to a single core with `taskset -c 0`.
+- Stress loop used before a release check: run each test binary 100–400 times in debug and release, and
+  again pinned to a single core with `taskset -c 0`.
 
 ## Spec v0.2.5
 
