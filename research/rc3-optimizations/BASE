@@ -1,0 +1,3 @@
+unset
+Set at round 1's start to the nightly commit that 1.0.0-rc.2 is published from (with ports, if they
+land in rc.2). Every experiment branches from it; instructions.py and run_all.py read the first line.
