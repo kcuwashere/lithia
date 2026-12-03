@@ -20,6 +20,9 @@ paths taken every frame.
    way); this hub merges its adopted models before round 1 starts.
 2. **Cells through `node!`, if it fits.** If `node!` gains what lithion's cells have and nodes lack,
    multiple outputs and `emit`, cells merge back into lithia and `node!` provides both.
+   `node!` takes none of the cells' constraints (scopes, restricted bodies, keyless identity), now or
+   as a separate macro: lithia is for flexibility and ease of use, and constraining an established
+   API is a bad idea. Optimizing constraints belong to lita's `process!` (the maintainer, 2026-12-03).
 3. **Ports in place of stores.** Ports so easy to use that a dedicated store is never wanted: a
    "store" is any node with many ports, within the ports' limits (at most 62 today, no reactive
    nested fields).
