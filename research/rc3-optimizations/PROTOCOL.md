@@ -21,9 +21,9 @@ every experiment follows, and the index of experiments. It is the scheduling res
 ## Branches and folders
 
 - **The hub** is `research/rc3-optimizations/main`. It holds this protocol, the scripts and the
-  results, and it is not merged into `nightly` before the round ends. (Git cannot have a branch
-  `research/rc3-optimizations` beside branches `research/rc3-optimizations/<name>`, so the hub is
-  `…/main`.)
+  results, and it is not merged into `research-and-development` before the round ends. (Git cannot have
+  a branch `research/rc3-optimizations` beside branches `research/rc3-optimizations/<name>`, so the hub
+  is `…/main`.)
 - **An experiment** is a branch `research/rc3-optimizations/<name>` created from `BASE`. It holds the
   engine change and the folder `research/rc3-optimizations/<name>/`. Names are short, lowercase and
   hyphenated; `main`, `comparisons`, `experiments`, `reference` and `survey` are reserved.
@@ -34,12 +34,12 @@ every experiment follows, and the index of experiments. It is the scheduling res
 - **Only the folder goes back to the hub:** on the hub,
   `git checkout research/rc3-optimizations/<name> -- research/rc3-optimizations/<name>`, then
   commit. Experiment branches are never merged into the hub or each other.
-- **At a round's end,** once its adoption has reached `nightly`, each experiment folder is condensed
-  into one file, `experiments/<name>.md` (question, change, results, verdict, what it found), and the
-  folders are removed from the hub. The hub then moves to `nightly`'s `research/` by a merge that
-  takes only `research/rc3-optimizations/` and keeps the hub's history, so the commits the outlines
-  cite stay reachable, and the maintainer may delete the hub and the experiment branches. The
-  scheduling, ports and TLA+ performance rounds were kept this way.
+- **At a round's end,** once its adoption has reached `research-and-development`, each experiment
+  folder is condensed into one file, `experiments/<name>.md` (question, change, results, verdict, what
+  it found), and the folders are removed from the hub. The hub then moves to `research/` on
+  `research-and-development` by a merge that takes only `research/rc3-optimizations/` and keeps the
+  hub's history, so the commits the outlines cite stay reachable, and the maintainer may delete the hub
+  and the experiment branches. The scheduling, ports and TLA+ performance rounds were kept this way.
 - **Experiments** are committed on their own branch, in a worktree of their own, and not pushed. The
   maintainer reviews each, takes its folder onto the hub and pushes.
 
@@ -73,11 +73,12 @@ research/rc3-optimizations/
 3. **Experiments.** Each *go* hypothesis becomes a branch and follows the procedure below.
 4. **Conclusions.** Each experiment's README ends with a verdict: *adopt*, *combine*, *reject* or
    *inconclusive*.
-5. **Combination and adoption.** Promising experiments may be combined in a new experiment from
-   `BASE` and measured as one. Whatever is adopted reaches `nightly` as a fresh pull request with full
-   verification: the spec, TLA+, loom, CHANGELOG, `check.py full` and the extended run. Research
-   branches are never merged into `nightly`, and no single result gets a pull request of its own.
-   `ADOPTION.md` lists what that pull request must carry; it is the next release candidate.
+5. **Combination and adoption.** Promising experiments may be combined in a new experiment from `BASE`
+   and measured as one. Whatever is adopted reaches `research-and-development` as a fresh pull request
+   with full verification: the spec, TLA+, loom, CHANGELOG, `check.py full` and the extended run.
+   Research branches are never merged into `research-and-development`, and no single result gets a pull
+   request of its own. `ADOPTION.md` lists what that pull request must carry; it is the next release
+   candidate.
 
 ## Experiment procedure
 
