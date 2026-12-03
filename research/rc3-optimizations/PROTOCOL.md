@@ -21,7 +21,7 @@ every experiment follows, and the index of experiments. It is the scheduling res
 ## Branches and folders
 
 - **The hub** is `research/rc3-optimizations/main`. It holds this protocol, the scripts and the
-  results, and it is never merged into `nightly`. (Git cannot have a branch
+  results, and it is not merged into `nightly` before the round ends. (Git cannot have a branch
   `research/rc3-optimizations` beside branches `research/rc3-optimizations/<name>`, so the hub is
   `…/main`.)
 - **An experiment** is a branch `research/rc3-optimizations/<name>` created from `BASE`. It holds the
@@ -35,9 +35,11 @@ every experiment follows, and the index of experiments. It is the scheduling res
   `git checkout research/rc3-optimizations/<name> -- research/rc3-optimizations/<name>`, then
   commit. Experiment branches are never merged into the hub or each other.
 - **At a round's end,** once its adoption has reached `nightly`, each experiment folder is condensed
-  into one file, `experiments/<name>.md` (question, change, results, verdict, what it found), the
-  folders are removed from the hub, and the maintainer may delete the experiment branches. This is
-  how the scheduling research's round 1 was kept.
+  into one file, `experiments/<name>.md` (question, change, results, verdict, what it found), and the
+  folders are removed from the hub. The hub then moves to `nightly`'s `research/` by a merge that
+  takes only `research/rc3-optimizations/` and keeps the hub's history, so the commits the outlines
+  cite stay reachable, and the maintainer may delete the hub and the experiment branches. The
+  scheduling, ports and TLA+ performance rounds were kept this way.
 - **Experiments** are committed on their own branch, in a worktree of their own, and not pushed. The
   maintainer reviews each, takes its folder onto the hub and pushes.
 
