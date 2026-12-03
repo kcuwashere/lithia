@@ -4,6 +4,7 @@
 //! Framing, releases and deciding an entry: run, settle, join a run, or cut (spec §7.1–§7.4).
 
 use super::*;
+use crate::graph::ports::Ports;
 
 /// Failures of a node's parents that fail it in turn.
 pub(super) type Causes = Vec<Arc<Failure>>;
@@ -41,6 +42,7 @@ pub(crate) fn frame(root: &Header, children: &[NodeRef], epoch: &Arc<Epoch>, wor
 
 /// Frames `child` of `parent` in `epoch` unless either is a ghost; the child's subscribers, to frame
 /// next, if this opened its entry and no run of its own still owes the epoch.
+#[inline(always)]
 pub(super) fn frame_child(parent: &Header, child: &NodeRef, epoch: &Arc<Epoch>) -> Option<Children> {
     let header: &Header = child.header();
     let mut guard: SchedGuard<'_> = header.lock_sched();
@@ -105,7 +107,13 @@ pub(super) fn release_children(
             let header: &Header = child.header();
             let mut guard: SchedGuard<'_> = header.lock_sched();
             let sched: &mut Sched = &mut guard;
-            let entry: Option<&mut Entry> = match (header.parent_index(from), carry.uncounted) {
+            let index: Option<usize> = header.parent_index(from);
+            // A child that reads only some of a parent's ports takes only their change (spec §7.6).
+            let stamp: Stamp = match (header.ports.as_deref(), index) {
+                (Some(ports), Some(index)) => ports.stamp_for(index, carry.stamp, sched.ran_at),
+                _ => carry.stamp,
+            };
+            let entry: Option<&mut Entry> = match (index, carry.uncounted) {
                 (None, _) => None,
                 (Some(index), None) => sched
                     .entries
@@ -113,16 +121,17 @@ pub(super) fn release_children(
                     .and_then(|entry: &mut Entry| -> Option<&mut Entry> { entry.waiting.take(index).then_some(entry) }),
                 // Uncounted: an entry framing opened takes the change but keeps its counted waits.
                 (Some(_), Some(_)) if sched.entries.contains_key(&epoch) => sched.entries.get_mut(&epoch),
-                // A change it has not seen; one its last run absorbed, which `decide` joins to a run
-                // still owing an epoch or, once that run has released, settles with the child's newer
-                // version, so its own children test it (spec §7.2, Settling unchanged); or a parent's
-                // failure or recovery, which a child under `resilience = PARTIAL` or `NONE` sees (spec
-                // §9.2). A ghost, which framing skips too, is left to disposal.
+                // Opens an entry for a change the child has not seen, and for one its last run absorbed:
+                // `decide` joins that to a run still owing an epoch or, once the run has released, settles
+                // it with the child's newer version, so the child's own children test it (spec §7.2,
+                // Settling unchanged). It also opens one for a parent's failure or recovery, which a
+                // child under `resilience = PARTIAL` or `NONE` sees (spec §9.2). A ghost, which framing
+                // skips too, is left to disposal.
                 (Some(_), Some(opens))
                     if !header.is_ghost()
-                        && (carry.stamp > sched.ran_at
-                            || (carry.stamp.is_some()
-                                && (sched.owes_any() || header.version.load(Ordering::SeqCst) > carry.stamp))
+                        && (stamp > sched.ran_at
+                            || (stamp.is_some()
+                                && (sched.owes_any() || header.version.load(Ordering::SeqCst) > stamp))
                             || !matches!(header.shape.resilience.0, Fails::Never)) =>
                 {
                     Some(sched.open_unframed(opens))
@@ -131,7 +140,7 @@ pub(super) fn release_children(
             };
             if let Some(entry) = entry {
                 entry.writers.union(writers);
-                entry.newest = entry.newest.max(carry.stamp);
+                entry.newest = entry.newest.max(stamp);
                 if origin.is_some() {
                     entry.origin = origin;
                 }
@@ -183,11 +192,16 @@ pub(super) fn parent_failures(node: &NodeRef, resilience: Resilience) -> Option<
     holds.then_some(causes)
 }
 
-/// Whether a parent's version is newer than `ran_at`, the start of the node's last run.
+/// Whether a parent's version, or that of the ports read of it, is newer than `ran_at`, the start of
+/// the node's last run.
 pub(super) fn parents_changed_since(node: &NodeRef, ran_at: Stamp) -> bool {
     let parents: MutexGuard<'_, Option<Parents>> = node.header().parents.lock();
+    let ports: Option<&Ports> = node.header().ports.as_deref();
     parents.as_ref().is_some_and(|list: &Parents| {
-        list.iter().any(|parent: &NodeRef| parent.header().version.load(Ordering::SeqCst) > ran_at)
+        list.iter().enumerate().any(|(index, parent): (usize, &NodeRef)| {
+            let version: Stamp = parent.header().version.load(Ordering::SeqCst);
+            ports.map_or(version, |ports: &Ports| ports.stamp_for(index, version, ran_at)) > ran_at
+        })
     })
 }
 
@@ -387,7 +401,11 @@ pub(super) fn settle(node: &NodeRef, sched: &mut Sched, epoch: EpochId, work: &m
             hold: Some(node.clone()),
             children: sched.children(),
             epoch: entry.epoch.id,
-            carry: entry.carry,
+            // A node with ports tells a changed status with the release; a run in its first poll is
+            // passing through `Pending` (spec §7.6, Reserved ports).
+            carry: entry
+                .carry
+                .max(node.header().tell(|| sched.run.as_ref().is_none_or(|slot: &RunSlot| slot.shared.first_done()))),
             writers: entry.writers,
             origin: entry.origin,
             uncounted: (!entry.framed).then(|| entry.epoch.clone()),
