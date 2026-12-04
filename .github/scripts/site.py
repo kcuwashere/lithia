@@ -30,7 +30,7 @@ SITE: Path = ROOT / "docs" / "site"
 SPEC_DIR: Path = ROOT / "docs" / "spec"
 TYPESCRIPT: str = "typescript@5.9.3"
 PLACEHOLDER: str = '"__LITHIA_VERSION__"'
-TAG: re.Pattern[str] = re.compile(r"^v(\d+(?:\.\d+)+)$")
+TAG: re.Pattern[str] = re.compile(r"^v(\d+(?:\.\d+)+(?:-[0-9A-Za-z.]+)?)$")
 IMAGE: re.Pattern[str] = re.compile(r"!\[[^\]]*\]\(([^)\s]+)\)")
 REPOSITORY: str = "https://github.com/lilybw/lithia"
 MONTHS: tuple[str, ...] = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -54,9 +54,15 @@ def run(args: list[str], env: dict[str, str] | None = None) -> str:
     return done.stdout
 
 
-def version_key(version: str) -> tuple[int, ...]:
-    """Orders versions numerically: 0.3.1.10 after 0.3.1.9."""
-    return tuple(int(part) for part in version.split("."))
+def version_key(version: str) -> tuple[tuple[int, ...], int, tuple[tuple[int, int | str], ...]]:
+    """Orders versions as semver does: 0.3.1.10 after 0.3.1.9, 1.0.0-rc.10 after 1.0.0-rc.9, 1.0.0 after both."""
+    core, _, pre = version.partition("-")
+    numbers: tuple[int, ...] = tuple(int(part) for part in core.split("."))
+    # A release ranks above its pre-releases; numeric identifiers rank below alphanumeric ones.
+    identifiers: tuple[tuple[int, int | str], ...] = tuple(
+        (0, int(part)) if part.isdigit() else (1, part) for part in pre.split(".")
+    ) if pre else ()
+    return numbers, 0 if pre else 1, identifiers
 
 
 @functools.cache
