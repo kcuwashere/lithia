@@ -1277,6 +1277,9 @@ Expected changes, and what they replace. None changes the API or a behaviour thi
 - Writable derived nodes. Because a write is just a run, Solid-style writable memos need no new machinery (1, 8).
 - Devtools (12), and further performance work guided by the benchmarks in section 15 (11.2).
 - Ports through `node!`. What `node!` returns gains its ports as fields of an inferred type, with no derive macro and no port type declared elsewhere; ports and whole nodes both serve as dependencies; a derived node's ports are derived, and a source node's ports are set like source nodes. A store is then any node with many ports, within the limits of 7.6. Multiple outputs and the syntax of stores, such as `node!(x: 0.0, y: 0.0)`, are being designed.
+- Inputs renamed with `as`. An output of a node named as a dependency, `node!(|b.c| …)`, is being
+  designed with multiple outputs; `as` gives it another name in the body, `node!(|b.c as c| …)`, as Rust's
+  `use` does.
 - Variants. lithia is the general-purpose core and takes no usage constraints, in `node!` or in a macro beside it; a variant can impose what the core cannot, such as borrowing scopes (1). lita, a signal-processing variant with GPU-backed, eagerly caching graphs, carries its constraints in `process!`, built on `node!`; a GUI variant is to come.
 
 Three changes would alter stated behaviour, so they come as options or in a major version:
