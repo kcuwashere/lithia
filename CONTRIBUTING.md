@@ -47,8 +47,10 @@ publishes a release candidate, which Cargo picks only when asked for it.
 - **Waiving the runs.** `waive-runs` lets the maintainer publish a commit before its `nightly` and
   full `extended` runs have passed; a run that already failed still stops it.
 - **Afterwards.** The job tags `v<version>` and makes a GitHub release with both packages, the docs and
-  the spec PDF, then rebuilds the docs site, pre-releases included. `compare.yml` then runs
-  `crates/compare` on Linux, macOS and Windows runners and commits the results, their charts and the
+  the spec PDF, then rebuilds the docs site, pre-releases included; each push to
+  `research-and-development` rebuilds it too, with that branch as the version in development
+  (`versions/dev/`, never the latest). `compare.yml` then runs `crates/compare` on Linux, macOS and
+  Windows runners and commits the results, their charts and the
   README's verification badges to the `stats` branch; it never fails the release, and can be run by
   hand.
 - **Retrying.** A run that failed between the two crates can be run again: a crate crates.io already
