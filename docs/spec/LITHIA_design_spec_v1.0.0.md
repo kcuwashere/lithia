@@ -1290,10 +1290,17 @@ Expected changes, and what they replace. None changes the API or a behaviour thi
 - An option for waiting on pending parents, such as `parents = READY | ANY`, beside `batches`, whose default keeps today's behaviour; a ghost under `disposed = PEND` would keep a waiting child waiting (3.2, 8, 10.5).
 - Writable derived nodes. Because a write is just a run, Solid-style writable memos need no new machinery (1, 8).
 - Devtools (12), and further performance work guided by the benchmarks in section 15 (11.2).
-- Port-selective scheduling for named outputs. Today a derived bundle is one ordinary driver node with ordinary derived output subnodes; all output subnodes wake for each event. Selective routing could avoid those extra runs without changing the user-facing node handles (3.1, 7.6).
+- Further named-output syntax and selective scheduling. Named source and derived bundles use ordinary nodes today (3.1). A single output may omit parentheses in a future syntax. Derived output subnodes currently wake for every event, including outputs not emitted; selective routing could avoid those runs without changing the user-facing handles (7.6).
+- Outputs as dependencies, and `as`. `node!(|b.c| …)` depends on the output `c` of `b` alone, and the body reads it as `b.c`. `node!(|b.c as color| …)` renames it for the body, as an import's `as` does in a JavaScript module: the parameter brings only `color` into the body, and `color` is `b.c`.
 - Variants. lithia is the general-purpose core and takes no usage constraints, in `node!` or in a macro beside it; a variant can impose what the core cannot, such as borrowing scopes (1). lita, a signal-processing variant with GPU-backed, eagerly caching graphs, carries its constraints in `process!`, built on `node!`; a GUI variant is to come.
 
-Three changes would alter stated behaviour, so they come as options or in a major version:
+Before 1.0.0, these change stated behaviour (3.1):
+
+- `|x| name { … }` in `node!` is the output `name` with a body, not a closure returning the struct literal `name { … }`; a struct literal returned from a body is written in parentheses, `|x| (name { … })`. Where the braces hold what only a struct literal can, the macro says so.
+- A node given bare to `node!` is that node, as a function given bare is called and a future awaited: `node!(handle)` returns `handle`, and a node holding a handle is written `node!((handle))`.
+- A dependency's read in a body is dereferenced by the macro: `node!(|count| count.get() + 1)` reads as `node!(|count| *count.get() + 1)`, so a read cannot be left undereferenced; a read already dereferenced is left as it is.
+
+Three changes would alter stated behaviour after 1.0, so they come as options or in a major version:
 
 - Removing `#[lithia::main]`, once tasks lithia did not start can form batches too (3.5, 6.2, 17).
 - Rewiring a reclaimed node to new parents, which needs a dynamic topological order, such as Pearce and Kelly's, in place of `NodeId` order; today new parents give a new node (10.1).
