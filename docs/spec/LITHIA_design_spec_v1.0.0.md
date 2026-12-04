@@ -1276,10 +1276,22 @@ Expected changes, and what they replace. None changes the API or a behaviour thi
 - An option for waiting on pending parents, such as `parents = READY | ANY`, beside `batches`, whose default keeps today's behaviour; a ghost under `disposed = PEND` would keep a waiting child waiting (3.2, 8, 10.5).
 - Writable derived nodes. Because a write is just a run, Solid-style writable memos need no new machinery (1, 8).
 - Devtools (12), and further performance work guided by the benchmarks in section 15 (11.2).
-- Ports through `node!`. What `node!` returns gains its ports as fields of an inferred type, with no derive macro and no port type declared elsewhere; ports and whole nodes both serve as dependencies; a derived node's ports are derived, and a source node's ports are set like source nodes. A store is then any node with many ports, within the limits of 7.6. Multiple outputs and the syntax of stores, such as `node!(x: 0.0, y: 0.0)`, are being designed.
+- Nodes declared inside nodes, in place of ports through `node!`. An output is a node of its own to whoever uses it, a `DerivedNode` or a `SourceNode`, reached as a field of what `node!` returns, whose type is inferred, with no derive macro and no type declared elsewhere:
+  - `node!(|input| (out_a, out_b) { emit { out_a: …, out_b: … }; value })` is a `DerivedNode` of the body's value whose outputs `out_a` and `out_b` are `DerivedNode`s; a single output needs no parentheses, `node!(|input| out { … })`.
+  - `node!((out_a { init: 0 }, out_b) { … })` is a `SourceNode` whose body runs when it is created, as `node!(func)` does; its outputs are `SourceNode`s.
+  - `node!(w: 2, h: 3, area: node!(|w, h| …))` is a node of fields, each any `node!` form, with no body of its own; a field sees the fields before it by name, as a later `let` sees an earlier one.
+
+  `emit` publishes an item that changes only the outputs it names, so a reader of several outputs never sees part of a run, and the readers of outputs not emitted do not run. A source output's `set` is the same write as its `emit`. A write from outside never stops the body, which carries the node's behaviour: the body's emits take precedence. An output is pending until it is first emitted, with `init` or its type's default meanwhile, unless the macro sees a synchronous body emit it on every path. Outputs share their node's status, and a node may have any number of them: the limit of 62 value ports goes (7.6). A store is then any node with fields; ports remain the way the engine keeps outputs.
+- Outputs as dependencies, and `as`. `node!(|b.c| …)` depends on the output `c` of `b` alone, and the body reads it as `b.c`. `node!(|b.c as color| …)` renames it for the body, as an import's `as` does in a JavaScript module: the parameter brings only `color` into the body, and `color` is `b.c`.
 - Variants. lithia is the general-purpose core and takes no usage constraints, in `node!` or in a macro beside it; a variant can impose what the core cannot, such as borrowing scopes (1). lita, a signal-processing variant with GPU-backed, eagerly caching graphs, carries its constraints in `process!`, built on `node!`; a GUI variant is to come.
 
-Three changes would alter stated behaviour, so they come as options or in a major version:
+Before 1.0.0, these change stated behaviour (3.1):
+
+- `|x| name { … }` in `node!` is the output `name` with a body, not a closure returning the struct literal `name { … }`; a struct literal returned from a body is written in parentheses, `|x| (name { … })`. Where the braces hold what only a struct literal can, the macro says so.
+- A node given bare to `node!` is that node, as a function given bare is called and a future awaited: `node!(handle)` returns `handle`, and a node holding a handle is written `node!((handle))`.
+- A dependency's read in a body is dereferenced by the macro: `node!(|count| count.get() + 1)` reads as `node!(|count| *count.get() + 1)`, so a read cannot be left undereferenced; a read already dereferenced is left as it is.
+
+Three changes would alter stated behaviour after 1.0, so they come as options or in a major version:
 
 - Removing `#[lithia::main]`, once tasks lithia did not start can form batches too (3.5, 6.2, 17).
 - Rewiring a reclaimed node to new parents, which needs a dynamic topological order, such as Pearce and Kelly's, in place of `NodeId` order; today new parents give a new node (10.1).
