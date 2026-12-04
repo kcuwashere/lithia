@@ -157,6 +157,15 @@ let tick: DerivedNode<u32> = node!(|count| { for i in 1..=*count.get() { yield i
 let view: DerivedNode<Vec<DerivedNode<String>>> = node!(|rows| rows.get().iter()
     .map(|row: &Row| node!(|suffix| format!("{}{}", row.title, suffix.get()), key = row.id))
     .collect::<Vec<DerivedNode<String>>>()); // keyed children
+
+let sources = node!(left: 0, right: 0);
+let derived = node!(|count| (left { init: 0 }, right { init: 0 }) {
+    if *count.get() > 0 {
+        emit { left: *count.get() };
+    } else {
+        emit right <- 0;
+    }
+});
 ```
 
 - Parameters are plain identifiers naming readable handles in scope: a node or an `Accessor`. Inside the body they refer to the same handles; nothing is shadowed.
@@ -173,6 +182,11 @@ let view: DerivedNode<Vec<DerivedNode<String>>> = node!(|rows| rows.get().iter()
 - An `async { … }` block that yields feeds a source node item by item.
 - `get()` returns a `Ref<K>`, which shares the value without copying it, so values need no `Clone`; numeric use dereferences, e.g. `*count.get() * 2` (3.3).
 - Inside a body, `key = …` keeps a child across its creator's runs: a rerun reclaims the node with the same key instead of creating a new one, and runs it again only if one of its captures changed (3.2, 10.1).
+- A named-output form returns an inferred local bundle whose fields are ordinary `SourceNode`s or `DerivedNode`s:
+  - `node!(left: 0, right: 0)` creates source nodes. `node!((left: 0, right: 0) { … })` also runs one source body after creating them.
+  - `node!(|count| (left { init: 0 }, right { init: 0 }) { … })` creates derived output nodes. The body runs once per ordinary dependency run; `emit { left: value }` or `emit left <- value` publishes only the named output or outputs.
+  - Each output keeps its `init` until first emitted and keeps its latest value whenever a later emission omits it. Emitted values are moved, so they need not implement `Clone`. Each event uses ordinary scheduling: every output subnode wakes for each event, including when that event omits its output.
+  - Output options go in that output's braces. Options after a source bundle apply to each source output, except `init` and `key`, which must be set per output. Options after a derived bundle configure its internal driver; `init` and `equals` belong in each output's braces. A source output needs an initial value.
 
 ### 3.2 Options
 
@@ -1276,7 +1290,7 @@ Expected changes, and what they replace. None changes the API or a behaviour thi
 - An option for waiting on pending parents, such as `parents = READY | ANY`, beside `batches`, whose default keeps today's behaviour; a ghost under `disposed = PEND` would keep a waiting child waiting (3.2, 8, 10.5).
 - Writable derived nodes. Because a write is just a run, Solid-style writable memos need no new machinery (1, 8).
 - Devtools (12), and further performance work guided by the benchmarks in section 15 (11.2).
-- Ports through `node!`. What `node!` returns gains its ports as fields of an inferred type, with no derive macro and no port type declared elsewhere; ports and whole nodes both serve as dependencies; a derived node's ports are derived, and a source node's ports are set like source nodes. A store is then any node with many ports, within the limits of 7.6. Multiple outputs and the syntax of stores, such as `node!(x: 0.0, y: 0.0)`, are being designed.
+- Port-selective scheduling for named outputs. Today a derived bundle is one ordinary driver node with ordinary derived output subnodes; all output subnodes wake for each event. Selective routing could avoid those extra runs without changing the user-facing node handles (3.1, 7.6).
 - Variants. lithia is the general-purpose core and takes no usage constraints, in `node!` or in a macro beside it; a variant can impose what the core cannot, such as borrowing scopes (1). lita, a signal-processing variant with GPU-backed, eagerly caching graphs, carries its constraints in `process!`, built on `node!`; a GUI variant is to come.
 
 Three changes would alter stated behaviour, so they come as options or in a major version:
